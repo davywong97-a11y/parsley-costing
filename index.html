@@ -27,6 +27,9 @@ p{margin:0}.sub{color:var(--sub);font-size:14px}
 .item b{display:block;font-size:17px;overflow-wrap:anywhere}
 .cost{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .badtxt{color:var(--bad);font-weight:600}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.tabs button{padding:0 4px}.tabs [aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+.line{display:grid;grid-template-columns:1fr 92px 26px 48px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.line input{margin:0}.line button{padding:0}.line b{font-weight:600;overflow-wrap:anywhere}
+.hits{display:grid;gap:8px;margin-top:10px}.hits button{text-align:left}.waste{display:flex;color:var(--ink);white-space:nowrap;align-items:center;gap:8px;margin-top:10px}.waste input:not([hidden]){width:80px;margin:0}
 .foot{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .foot .bar button{flex:1;padding:0 8px}
 fieldset{border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 14px;padding:16px;min-width:0}
@@ -49,31 +52,45 @@ input:not([hidden]),select{display:block;width:100%;height:48px;margin-top:4px;b
 <input id="file" type="file" accept=".xlsx" hidden>
 <script>
 const T={
- zh:{title:'Parsley 成本工具',lang:'English',local:'资料只存在这台机器，请常常导出 Excel 备份',step:'第 1 步：原料',intro:'每样原料填：叫什么、多少钱买、处理后剩多少。',empty:'还没有原料。按「加原料」开始，或导入之前的 Excel。',done:(a,b)=>`${b} 样里完成了 ${a} 样`,add:'＋ 加原料',excel:'导出 Excel',imp:'导入 Excel',back:'← 返回',
-  q1:'① 叫什么？',name:'原料名字',q2:'② 怎么买？',packs:'买了多少',pack:'怎么装',packing:{pkt:'包',btl:'瓶',can:'罐',tub:'盒',ctn:'箱'},inner:'每箱里有几包 / 几瓶',innerHint:'整箱散装、里面没有分包的，填 1',size:p=>p==='ctn'?'里面每包有多少':`每${T.zh.packing[p]}有多少`,total:'一共',unit:'单位',paid:'一共付了多少（RM）',
-  q3:'③ 做菜时用什么算？',uses:{kg:'重量（g / kg）',L:'容量（ml / L）',pc:'个数'},q4:'④ 处理后剩多少能用？',whole:'全部能用',wholeSub:'例如牛油、鲜奶',trim:'要处理',trimSub:'去皮、修边、挑坏的',how:'拿一份来称，不用整批称。',convert:'买的单位和用的单位不同，所以要称一次：拿多少来处理，处理后一共剩多少。',before:'处理前',after:'处理后能用',
-  real:'真实成本',buy:'买价',loss:'损耗',save:'保存',del:'删除',delAsk:'确定删除这样原料？旧价记录也会一起删掉。',pc:'个',yes:'是',no:'否',
-  changed:'价钱变了，是哪一种？',isNew:'新价钱',isNewSub:'留下旧价',isFix:'之前填错',isFixSub:'直接改正，不留旧价',log:'旧价记录',was:'上次',
-  e:{name:'还没填名字',buy:'还没填买多少、付多少',weigh:'还没称处理后剩多少',more:'处理后不会比处理前多，请检查',zero:'处理后能用的不能是 0',dup:'已经有同名的原料了，请换一个名字。'},
-  wLoss:'损耗超过 60%，请再看一次有没有填错。',wCost:'这个成本特别高，请检查单位和数量。',wFree:'价钱是 RM0，只有水、熬汤用的鱼骨这类才这样填。',saveFail:'这台机器存不了资料，请先导出 Excel。',
+ zh:{title:'Parsley 成本工具',lang:'English',local:'资料只存在这台机器，填完记得导出备份',tabs:{i:'1 原料',p:'2 半成品',d:'3 菜品'},intro:{i:'先把买回来的食材填好，后面做菜品时直接选。',p:'自己煮的酱料、汤底、腌肉，先在这里算好，做菜品时直接选。没有就跳过。',d:'选用了什么、用多少，就会算出一份的成本。'},empty:'还没有，按下面绿色按钮开始。',done:(a,b)=>`填好 ${a} / ${b}`,add:{i:'＋ 加原料',p:'＋ 加半成品',d:'＋ 加菜品'},excel:'导出',imp:'导入',
+  used:'用了什么？',more:'＋ 加一样',find:'输入名字来找',nohit:'找不到，先去「原料」加。',usedHint:{p:'填煮之前放了多少。',d:'填一份的用量。肉类填煮之前的重量。'},out:'煮好后有多少？',outHint:'一共',outEg:'称整锅，不算锅的重量。例：煮好的酱剩 800g，就填 800。',sellQ:'卖价和外带（可以不填）',price:'现在卖多少？（RM）',priceHint:'填不含税和服务费的价钱。还没定就留空。',box:'外带盒子多少钱？（RM）',boxHint:'只会另外显示，不算进一份成本。没有就留空。',
+  one:'一份成本',ask:'最少卖',askHint:'这样食材成本刚好占 33%，还没加税',now:'现在卖',share:'成本占',high:'太高',takeaway:'外带另加盒子',wholeCost:'材料一共',waste:'坏掉、试菜多算',wasteHint:'每道菜都会加上这个 %，补回坏掉、做错、试菜用掉的食材。',
+  le:{empty:'还没加用了什么',gone:'找不到这样东西',unit:'单位变了，删掉再加一次',part:'这样还没填好',qty:'还没填用多少',out:'还没填煮好后有多少'},leave:'还没保存，要离开吗？',inUse:'不能删，这些还在用它：',
+  pcols:['半成品','煮好后有多少','单位','成本 (RM)','成本单位'],dcols:['菜品','现在卖价 (RM)','外带盒子 (RM)','一份成本 (RM)','最少卖 (RM)','成本占 %'],lcols:['给哪样用','用了什么','用多少','单位'],scols:['坏掉试菜多算 %','成本上限 %'],sheets:['半成品','菜品','用量','设定'],loop:'自己用到自己',dupItem:'同一样写了两次',back:'← 返回',
+  q1:'① 叫什么？',name:'名字',q2:'② 怎么买？',packs:'买了多少',pack:'怎么装',packing:{pkt:'包',btl:'瓶',can:'罐',tub:'盒',ctn:'箱'},inner:'每箱几包',innerHint:'整箱散装、里面没有分包，就填 1',buyEg:'例：2 箱鲜奶，每箱 12 盒，每盒 1L。散装的洋葱 5kg，就当 1 包、每包 5kg。',useEg:'例：生菜按个买，但做菜时用称的，就选「称重」。',size:p=>`每${p==='ctn'?'包':T.zh.packing[p]}多少`,total:'一共',unit:'单位',paid:'一共多少钱（RM）',
+  q3:'③ 做菜时怎么量？',uses:{kg:'称重（g）',L:'量容量（ml）',pc:'算个数'},q4:'④ 要处理吗？',whole:'不用',wholeSub:'牛油、鲜奶',trim:'要',trimSub:'去皮、去骨、挑坏的',how:'拿一份来称就好，不用整批称。例：洋葱 1000g，去皮后剩 860g。',convert:'买的时候和做菜时的单位不同，要量一次。例：拿 10 个生菜，处理后一共剩 2800g。',before:'处理前',after:'处理后剩多少',
+  real:'真实成本',buy:'买价',loss:'损耗',save:'保存',del:'删除',delAsk:'确定删除？',pc:'个',yes:'是',no:'否',
+  changed:'价钱不同了：',isNew:'新价钱',isNewSub:'留下旧价，看得出涨多少',isFix:'之前填错',isFixSub:'直接改正，不留旧价',log:'旧价',was:'上次',
+  e:{name:'还没填名字',buy:'还没填数量或价钱',weigh:'还没填处理前后',more:'处理后不会比处理前多',zero:'处理后不能是 0',dup:'这个名字用过了，换一个。'},
+  wLoss:'损耗超过 60%，请再看一次处理前后有没有填错。',wCost:'这个成本很高，请再看一次数量和单位。',wFree:'价钱是 RM0。水、切剩拿去熬汤的鱼骨才这样填。',saveFail:'存不了，请先导出。',
   cols:['原料','买了多少','怎么装','每箱几包','每包多少','单位','一共付 (RM)','要处理','处理前','处理后能用','做菜单位','损耗 %','买价 (RM)','真实成本 (RM)','状态','价钱日期'],hist:['原料','价钱日期','买了多少','怎么装','每箱几包','每包多少','单位','一共付 (RM)','买价 (RM)','买价单位'],ok:'完成',sheet:'原料',sheet2:'旧价记录',
-  impTitle:'导入前请先看一遍',impNone:'没有需要更新的内容。',impNew:'新增',impChange:'会改',impBad:'看不懂，不会导入',impSame:n=>`${n} 样没有变`,impMiss:n=>`${n} 样不在这份 Excel 里，会照旧保留`,impOld:'注意：Excel 里的价钱日期比工具里的旧，可能拿错旧文件。',impGo:'确认导入',impCancel:'取消',impWrong:'这不是从本工具导出的 Excel，或文件打不开。',blank:'空白',badDup:'Excel 里有同名的'},
- en:{title:'Parsley Costing',lang:'中文',local:'Data stays on this device only. Export to Excel often as a backup.',step:'Step 1: Ingredients',intro:'For each: its name, what you paid, and how much is usable after prep.',empty:'No ingredients yet. Tap "Add ingredient", or import an earlier Excel file.',done:(a,b)=>`${a} of ${b} done`,add:'+ Add ingredient',excel:'Export Excel',imp:'Import Excel',back:'← Back',
-  q1:'① What is it?',name:'Ingredient name',q2:'② How do you buy it?',packs:'How many bought',pack:'Packed as',packing:{pkt:'Packet',btl:'Bottle',can:'Can',tub:'Tub',ctn:'Carton'},inner:'Packs / bottles per carton',innerHint:'Loose in the carton, no inner packs? Enter 1',size:p=>p==='ctn'?'Amount in each inner pack':`Amount per ${T.en.packing[p].toLowerCase()}`,total:'Total',unit:'Unit',paid:'Total paid (RM)',
-  q3:'③ How do recipes measure it?',uses:{kg:'Weight (g / kg)',L:'Volume (ml / L)',pc:'Pieces'},q4:'④ How much is usable after prep?',whole:'All of it',wholeSub:'e.g. butter, milk',trim:'Needs prep',trimSub:'Peel, trim, sort',how:'Weigh one portion. No need to weigh the whole delivery.',convert:'You buy and use this in different units, so measure once: how much you took, and the total usable after prep.',before:'Before prep',after:'Usable after prep',
-  real:'True cost',buy:'Purchase price',loss:'Loss',save:'Save',del:'Delete',delAsk:'Delete this ingredient and its price history?',pc:'pc',yes:'Yes',no:'No',
+  impTitle:'先看一遍再导入',impNone:'没有需要更新的内容。',impNew:'新增',impChange:'会改',impBad:'有问题，不会导入',impSame:n=>`${n} 样没有变`,impMiss:n=>`${n} 样不在这份 Excel 里，会照旧保留`,impOld:'注意：Excel 里的价钱日期比工具里的旧，可能拿错旧文件。',impGo:'确认导入',impCancel:'取消',impWrong:'这不是从本工具导出的 Excel，或文件打不开。',blank:'空白',badDup:'Excel 里有同名的'},
+ en:{title:'Parsley Costing',lang:'中文',local:'Data is only on this device. Export to back up.',tabs:{i:'1 Ingredients',p:'2 Sauces',d:'3 Dishes'},intro:{i:'Fill in the food you buy. You can pick from it when making dishes.',p:'Work out your own sauces, stocks and marinades here, then pick them in dishes. Skip if none.',d:'Pick what goes in and how much to see the cost of one serving.'},empty:'Nothing yet. Tap the green button to start.',done:(a,b)=>`${a} / ${b} done`,add:{i:'+ Ingredient',p:'+ Sauce',d:'+ Dish'},excel:'Export',imp:'Import',
+  used:'What goes in?',more:'+ Add one',find:'Type a name',nohit:'Not found. Add it under Ingredients first.',usedHint:{p:'Amounts before cooking.',d:'Amounts for one serving. For meat, use the raw weight.'},out:'How much does it make?',outHint:'Total',outEg:'Weigh the whole batch, without the pot. E.g. 800g of sauce left after cooking: enter 800.',sellQ:'Price and takeaway (optional)',price:'Selling price now (RM)',priceHint:'Before tax and service charge. Leave blank if not set.',box:'Takeaway box (RM)',boxHint:'Shown separately, not added to the cost per serving. Leave blank if none.',
+  one:'Cost per serving',ask:'Sell for at least',askHint:'food cost is then exactly 33%, before tax',now:'Selling at',share:'cost is',high:'too high',takeaway:'Takeaway box extra',wholeCost:'Ingredients total',waste:'Extra for spoilage and tasting',wasteHint:'Added to every dish to cover food that is spoiled, wasted or used for tasting.',
+  le:{empty:'Nothing added yet',gone:'cannot be found',unit:'unit changed, remove and add again',part:'is not filled in yet',qty:'amount is missing',out:'Fill in how much it makes'},leave:'Not saved. Leave anyway?',inUse:'Cannot delete. Still used in: ',
+  pcols:['Sauce / stock','Makes','Unit','Cost (RM)','Cost per'],dcols:['Dish','Selling price (RM)','Takeaway box (RM)','Cost per serving (RM)','Sell for at least (RM)','Cost share %'],lcols:['Used in','Item','Amount','Unit'],scols:['Spoilage extra %','Cost limit %'],sheets:['Sauces','Dishes','Recipes','Settings'],loop:'uses itself',dupItem:'listed twice',back:'← Back',
+  q1:'① What is it?',name:'Name',q2:'② How do you buy it?',packs:'How many bought',pack:'Packed as',packing:{pkt:'Packet',btl:'Bottle',can:'Can',tub:'Tub',ctn:'Carton'},inner:'Packs per carton',innerHint:'Loose in the carton, no inner packs? Enter 1',buyEg:'E.g. 2 cartons of milk, 12 tubs each, 1L per tub. Loose onions, 5kg: enter 1 packet of 5kg.',useEg:'E.g. you buy lettuce by the piece but weigh it when cooking: choose Weigh.',size:p=>`Amount per ${p==='ctn'?'pack':T.en.packing[p].toLowerCase()}`,total:'Total',unit:'Unit',paid:'Total paid (RM)',
+  q3:'③ How do you measure it when cooking?',uses:{kg:'Weigh (g)',L:'Volume (ml)',pc:'Count'},q4:'④ Needs trimming?',whole:'No',wholeSub:'Butter, milk',trim:'Yes',trimSub:'Peel, debone, sort',how:'Weigh one portion, not the whole delivery. E.g. 1000g onions, 860g after peeling.',convert:'You buy and cook with different units, so measure once. E.g. take 10 lettuces, 2800g in total after trimming.',before:'Before trimming',after:'Left after trimming',
+  real:'True cost',buy:'Purchase price',loss:'Loss',save:'Save',del:'Delete',delAsk:'Delete this?',pc:'pc',yes:'Yes',no:'No',
   changed:'The price changed. Which is it?',isNew:'New price',isNewSub:'Keep the old one on record',isFix:'Fixing a typo',isFixSub:'Correct it, no record',log:'Price history',was:'was',
-  e:{name:'Name is missing',buy:'Fill in the amount bought and price paid',weigh:'Not weighed after prep yet',more:'Usable amount cannot be more than before prep',zero:'Usable amount cannot be 0',dup:'An ingredient with this name already exists.'},
+  e:{name:'Name is missing',buy:'Fill in the amount bought and price paid',weigh:'Not weighed after prep yet',more:'Usable amount cannot be more than before prep',zero:'Usable amount cannot be 0',dup:'This name is already used.'},
   wLoss:'Loss is over 60%. Please double-check.',wCost:'This cost is very high. Check the unit and amounts.',wFree:'Price is RM0. Only for water, or trimmings such as fish bones for stock.',saveFail:'This device cannot save. Please export to Excel first.',
   cols:['Ingredient','Quantity bought','Packed as','Packs per carton','Amount per pack','Unit','Total paid (RM)','Needs prep','Before prep','Usable after prep','Recipe unit','Loss %','Purchase price (RM)','True cost (RM)','Status','Price date'],hist:['Ingredient','Price date','Quantity bought','Packed as','Packs per carton','Amount per pack','Unit','Total paid (RM)','Purchase price (RM)','Price per'],ok:'Done',sheet:'Ingredients',sheet2:'Price history',
-  impTitle:'Check before importing',impNone:'Nothing to update.',impNew:'New',impChange:'Will change',impBad:'Cannot read, will be skipped',impSame:n=>`${n} unchanged`,impMiss:n=>`${n} not in this file, will be kept as is`,impOld:'Note: the price date in this file is older than in the tool. It may be an old file.',impGo:'Import',impCancel:'Cancel',impWrong:'This file was not exported from this tool, or cannot be opened.',blank:'blank',badDup:'Duplicate name in the file'}};
+  impTitle:'Check before importing',impNone:'Nothing to update.',impNew:'New',impChange:'Will change',impBad:'Problem, will be skipped',impSame:n=>`${n} unchanged`,impMiss:n=>`${n} not in this file, will be kept as is`,impOld:'Note: the price date in this file is older than in the tool. It may be an old file.',impGo:'Import',impCancel:'Cancel',impWrong:'This file was not exported from this tool, or cannot be opened.',blank:'blank',badDup:'Duplicate name in the file'}};
 const KEY='parsley-costing',COLS=['name','packs','pack','inner','size','unit','paid','prep','before','after','use','loss','buy','real','status','date'],HIST=['name','date','packs','pack','inner','size','unit','paid','buy','per'],EDIT=COLS.slice(0,11);
 // k：换算成 kg / L / 个 要乘多少；per：成本用的单位；w：称重时填的单位
 const U={kg:{k:1,per:'kg',w:'g'},g:{k:.001,per:'kg',w:'g'},L:{k:1,per:'L',w:'ml'},ml:{k:.001,per:'L',w:'ml'},pc:{k:1,per:'pc',w:'pc'}};
 let data;try{data=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!Array.isArray(data))data=[];
 data=data.map(i=>({pack:'pkt',inner:'',...i})); // 旧资料没有「怎么装」
-let lang='zh',at=null,cur=null,imp=null,fix=false;
+// 菜谱另外存，旧版网页就算还在缓存里也碰不到
+const RKEY='parsley-recipes',GOAL=33,FAM={g:'kg',ml:'L',pc:'pc'};
+let book;try{book=JSON.parse(localStorage.getItem(RKEY))}catch{}
+if(!book?.preps)book={preps:[],dishes:[],waste:5};
+const PC=['pname','out','unit'],DC=['dname','price','box'],LC=['owner','item','q','unit'],SC=['waste','goal'];
+let lang='zh',tab='i',at=null,cur=null,imp=null,fix=false,picking=false,snap='';
+const all=k=>k==='i'?data:k==='p'?book.preps:book.dishes;
 const $=id=>document.getElementById(id),t=()=>T[lang];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const rm=n=>'RM'+n.toFixed(2),un=u=>u==='pc'?t().pc:u;
@@ -113,18 +130,84 @@ function trend(i){
   return `<br><span class="${p>0?'badtxt':'sub'}">${p>0?'▲ +':'▼ '}${p.toFixed(1)}%</span> <span class="sub">${t().was} ${rm(b)}（${esc(o.date)}）</span>`;
 }
 const sums=r=>`${t().buy} ${rm(r.buy)} / ${un(r.from)}${r.loss===undefined?'':` · ${t().loss} ${r.loss.toFixed(1)}%`}`;
-function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{alert(t().saveFail)}navigator.storage?.persist?.()}
+// ---- 菜谱：半成品可以放进别的半成品或菜品，原料改价会一路算上来 ----
+function part(n,seen){ // 每 g / ml / 个 的成本
+  const i=data.find(x=>x.name===n);
+  if(i){const c=calc(i).real;return{u:U[i.use].w,c:c===undefined?c:c*(i.use==='pc'?1:.001)}}
+  const p=book.preps.find(x=>x.name===n);
+  if(!p||seen.includes(n))return{};
+  const s=cook(p.lines,[...seen,n]);return{u:p.unit,c:s.err||!(num(p.out)>0)?undefined:s.sum/num(p.out)};
+}
+function cook(lines,seen=[]){
+  let sum=0,err=lines.length?null:{k:'empty'};
+  const each=lines.map(l=>{
+    const p=part(l.n,seen),k=!p.u?'gone':p.u!==l.u?'unit':p.c===undefined?'part':!(num(l.q)>0)?'qty':null;
+    if(k){err??={k,n:l.n};return}
+    sum+=p.c*num(l.q);return p.c*num(l.q);
+  });
+  return{sum,err,each};
+}
+function result(k,x,seen){
+  const s=cook(x.lines,seen);
+  if(k==='p'){if(!s.err&&!(num(x.out)>0))s.err={k:'out'};if(!s.err)s.per=s.sum/num(x.out)*(x.unit==='pc'?1:1000);return s}
+  if(!s.err){s.food=s.sum*(1+num(book.waste)/100);s.ask=Math.ceil(s.food/GOAL*1e4-1e-6)/100;if(num(x.price)>0)s.pct=s.food/num(x.price)*100;s.high=s.pct>GOAL+1e-9}
+  return s;
+}
+const errText=e=>(e.n?esc(e.n)+'：':'')+t().le[e.k];
+const reach=(n,goal,lines,seen=new Set())=>n===goal||!seen.has(n)&&!!seen.add(n)&&(lines(n)||[]).some(l=>reach(l.n,goal,lines,seen));
+const prepLines=n=>book.preps.find(p=>p.name===n)?.lines;
+const taken=(name,k,n)=>['i','p','d'].some(z=>all(z).some((x,m)=>x.name===name&&!(z===k&&m===n)));
+const usedBy=n=>[...book.preps,...book.dishes].filter(x=>x.lines.some(l=>l.n===n)).map(x=>x.name);
+function rename(a,b){if(a&&a!==b)for(const x of [...book.preps,...book.dishes])for(const l of x.lines)if(l.n===a)l.n=b}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(RKEY,JSON.stringify(book))}catch{alert(t().saveFail)}navigator.storage?.persist?.()}
 function show(){
   document.documentElement.lang=lang;document.title=$('title').textContent=t().title;
   $('lang').textContent=t().lang;$('demo').textContent=t().local;
-  $('app').innerHTML=imp?preview():cur?form():list();if(cur)live();
+  $('app').innerHTML=imp?preview():cur?(tab==='i'?form():recipe()):list();if(cur)live();
 }
 function list(){
-  const rs=data.map(calc),L=t();
-  return `<h2>${L.step}</h2><p class="sub">${L.intro}</p>${data.length?`<p class="sub">${L.done(rs.filter(r=>!r.err).length,data.length)}</p>`:`<p style="margin-top:24px">${L.empty}</p>`}
-  <div class="list">${data.map((i,n)=>{const r=rs[n];return `<button class="item ${r.err?'todo':''}" data-open="${n}"><b>${esc(i.name||'—')}</b>${
-    r.err?`<span class="badtxt">${L.e[r.err]}</span>`:`<span class="cost">${rm(r.real)}</span> / ${un(r.per)}<br><span class="sub">${sums(r)}</span>${trend(i)}`}</button>`}).join('')}</div>
-  <div class="foot"><div class="wrap bar"><button data-do="import">${L.imp}</button>${data.length?`<button data-do="excel">${L.excel}</button>`:''}<button class="go" data-do="add">${L.add}</button></div></div>`;
+  const L=t(),items=all(tab),rs=items.map(x=>tab==='i'?calc(x):result(tab,x,tab==='p'?[x.name]:[])),order=items.map((_,n)=>n);
+  if(tab==='d')order.sort((a,b)=>!!rs[b].high-!!rs[a].high); // 太高的排前面
+  const card=n=>{const x=items[n],r=rs[n];
+    const body=r.err?`<span class="badtxt">${tab==='i'?L.e[r.err]:errText(r.err)}</span>`
+      :tab==='i'?`<span class="cost">${rm(r.real)}</span> / ${un(r.per)}<br><span class="sub">${sums(r)}</span>${trend(x)}`
+      :tab==='p'?`<span class="cost">${rm(r.per)}</span> / ${un(FAM[x.unit])}`
+      :`<span class="cost">${rm(r.food)}</span> <span class="sub">${L.ask} ${rm(r.ask)}</span>${r.pct===undefined?'':`<br><span class="${r.high?'badtxt':'sub'}">${sell(x,r)}</span>`}`;
+    return `<button class="item ${r.err||r.high?'todo':''}" data-open="${n}"><b>${esc(x.name)}</b>${body}</button>`};
+  return `<div class="tabs">${Object.entries(L.tabs).map(([k,s])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${s}</button>`).join('')}</div>
+  <p class="sub">${L.intro[tab]}</p>${items.length?`<p class="sub"><b>${L.done(rs.filter(r=>!r.err).length,items.length)}</b></p>`:''}
+  ${tab==='d'?`<label class="waste">${L.waste}<input data-waste type="number" inputmode="decimal" min="0" max="100" step="any" value="${esc(book.waste)}">%</label><p class="sub">${L.wasteHint}</p>`:''}
+  ${items.length?'':`<p style="margin-top:24px">${L.empty}</p>`}
+  <div class="list">${order.map(card).join('')}</div>
+  <div class="foot"><div class="wrap bar"><button data-do="import">${L.imp}</button>${data.length||book.preps.length||book.dishes.length?`<button data-do="excel">${L.excel}</button>`:''}<button class="go" data-do="add">${L.add[tab]}</button></div></div>`;
+}
+const sell=(x,r)=>`${t().now} ${rm(num(x.price))}，${t().share} ${r.pct.toFixed(1)}%${r.high?' · '+t().high:''}`;
+function recipe(){
+  const L=t(),x=cur,f=(k,hint)=>`<label>${L[k]}<input data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(x[k])}"></label><p class="sub" style="margin-top:4px">${L[hint]}</p>`;
+  return `<p style="margin-bottom:12px"><button data-do="back">${L.back}</button></p>
+  <fieldset><legend>${L.q1}</legend><label>${L.name}<input data-k="name" maxlength="80" autocomplete="off" value="${esc(x.name)}"></label></fieldset>
+  <fieldset><legend>② ${L.used}</legend><div><p class="sub">${L.usedHint[tab]}</p>
+   ${x.lines.map((l,n)=>`<div class="line"><span><b>${esc(l.n)}</b><br><span class="sub" id="c${n}"></span></span><input data-q="${n}" aria-label="${esc(l.n)}" type="number" inputmode="decimal" min="0" step="any" value="${esc(l.q)}"><span>${un(l.u)}</span><button data-rm="${n}" aria-label="${L.del} ${esc(l.n)}">✕</button></div>`).join('')}
+   ${picking?`<label style="margin-top:12px">${L.find}<input id="find" autocomplete="off"></label><div class="hits" id="hits">${hits('')}</div>`:`<button data-do="pick" style="width:100%;margin-top:12px">${L.more}</button>`}</div></fieldset>
+  <fieldset><legend>③ ${tab==='p'?L.out:L.sellQ}</legend>${tab==='p'
+    ?`<div><div class="two"><label>${L.outHint}<input data-k="out" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.out)}"></label><label>${L.unit}<select data-k="unit">${Object.keys(FAM).map(u=>`<option value="${u}" ${u===x.unit?'selected':''}>${un(u)}</option>`).join('')}</select></label></div><p class="sub" style="margin-top:8px">${L.outEg}</p></div>`
+    :`<div>${f('price','priceHint')}<div style="height:12px"></div>${f('box','boxHint')}</div>`}</fieldset>
+  <div id="res" aria-live="polite"></div>
+  <div class="end">${at===null?'<span></span>':`<button class="del" data-do="del">${L.del}</button>`}<button class="go" data-do="save">${L.save}</button></div>`;
+}
+function hits(q){
+  const self=at===null?null:all(tab)[at].name,has=n=>cur.lines.some(l=>l.n===n);
+  const names=[...book.preps.filter(p=>tab!=='p'||!self||!reach(p.name,self,prepLines)),...data].map(x=>x.name).filter(n=>!has(n)&&n.toLowerCase().includes(q.trim().toLowerCase()));
+  return names.map(n=>`<button data-pick="${esc(n)}">${esc(n)}</button>`).join('')||`<p class="sub">${t().nohit}</p>`;
+}
+function liveRecipe(){
+  const L=t(),r=result(tab,cur,tab==='p'&&at!==null?[all('p')[at].name]:[]),e=$('res'),out=[];
+  cur.lines.forEach((l,n)=>$('c'+n).textContent=r.each[n]===undefined?'':rm(r.each[n]));
+  if(r.err)out.push(`<p class="badtxt">${errText(r.err)}</p>`);
+  else if(tab==='p')out.push(`<p class="sub">${L.wholeCost} ${rm(r.sum)}</p><p><span class="cost">${rm(r.per)}</span> / ${un(FAM[cur.unit])}</p>`);
+  else out.push(`<p class="sub">${L.one}</p><p class="cost">${rm(r.food)}</p><p>${L.ask} <b>${rm(r.ask)}</b> <span class="sub">（${L.askHint}）</span></p>`,
+    r.pct===undefined?'':`<p class="${r.high?'badtxt':''}">${sell(cur,r)}</p>`,num(cur.box)>0?`<p class="sub">${L.takeaway} ${rm(num(cur.box))}</p>`:'');
+  e.className='res'+(r.err||r.high?' todo':'');e.innerHTML=out.join('');
 }
 function form(){
   const L=t(),i=cur,from=U[i.unit].per,same=i.use===from,f=(k,label)=>`<label>${label}<input data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(i[k])}"></label>`;
@@ -133,8 +216,8 @@ function form(){
   <fieldset><legend>${L.q1}</legend><label>${L.name}<input data-k="name" maxlength="80" autocomplete="off" value="${esc(i.name)}"></label></fieldset>
   <fieldset><legend>${L.q2}</legend><div class="two">${f('packs',L.packs)}<label>${L.pack}${pick('pack',Object.entries(L.packing))}</label></div>
    ${i.pack==='ctn'?`<div style="margin-top:12px">${f('inner',L.inner)}<p class="sub">${L.innerHint}</p></div>`:''}
-   <div class="two" style="margin-top:12px">${f('size',L.size(i.pack))}<label>${L.unit}${pick('unit',Object.keys(U).map(u=>[u,un(u)]))}</label></div><div style="margin-top:12px">${f('paid',L.paid)}</div><p id="tot" style="margin-top:10px;font-weight:600"></p><div id="chg"></div></fieldset>
-  <fieldset><legend>${L.q3}</legend><label>${pick('use',Object.entries(L.uses))}</label></fieldset>
+   <div class="two" style="margin-top:12px">${f('size',L.size(i.pack))}<label>${L.unit}${pick('unit',Object.keys(U).map(u=>[u,un(u)]))}</label></div><p class="sub" style="margin-top:8px">${L.buyEg}</p><div style="margin-top:12px">${f('paid',L.paid)}</div><p id="tot" style="margin-top:10px;font-weight:600"></p><div id="chg"></div></fieldset>
+  <fieldset><legend>${L.q3}</legend><label>${pick('use',Object.entries(L.uses))}</label><p class="sub" style="margin-top:8px">${L.useEg}</p></fieldset>
   <fieldset><legend>${L.q4}</legend>${same?`<div class="seg"><button data-prep="0" aria-pressed="${!i.prep}">${L.whole}<br><span class="sub">${L.wholeSub}</span></button><button data-prep="1" aria-pressed="${i.prep}">${L.trim}<br><span class="sub">${L.trimSub}</span></button></div>`:''}
    ${i.prep||!same?`<p class="sub" style="margin-bottom:8px">${same?L.how:L.convert}</p><div class="two">${f('before',`${L.before}（${un(U[from].w)}）`)}${f('after',`${L.after}（${un(U[i.use].w)}）`)}</div>`:''}</fieldset>
   <div id="res" aria-live="polite"></div>
@@ -143,6 +226,7 @@ function form(){
 }
 // 打字时只更新结果，不重画表单，手机键盘才不会收起来
 function live(){
+  if(tab!=='i')return liveRecipe();
   const r=calc(cur),L=t(),e=$('res'),q=quantity(cur);
   $('tot').textContent=q>0?`${L.total} ${+q.toFixed(3)} ${un(r.from??U[cur.unit].per)}${r.buy===undefined?'':` · ${rm(r.buy)} / ${un(r.from)}`}`:'';e.className='res'+(r.err?' todo':'');
   e.innerHTML=(r.real===undefined?'':`<p class="sub">${L.real}</p><p><span class="cost">${rm(r.real)}</span> / ${un(r.per)}</p><p class="sub">${sums(r)}</p>`)
@@ -150,32 +234,45 @@ function live(){
   $('chg').innerHTML=at!==null&&priceChanged(data[at],cur)?`<p class="note" style="margin-bottom:10px">${L.changed}</p><div class="seg"><button data-fix="0" aria-pressed="${!fix}">${L.isNew}<br><span class="sub">${L.isNewSub}</span></button><button data-fix="1" aria-pressed="${fix}">${L.isFix}<br><span class="sub">${L.isFixSub}</span></button></div>`:'';
 }
 $('app').oninput=e=>{
-  const k=e.target.dataset.k;if(!k)return;
-  if(k==='unit'&&cur.use===U[cur.unit].per)cur.use=U[e.target.value].per;
-  cur[k]=e.target.value;k==='unit'||k==='use'||k==='pack'?show():live();
+  const {k,q}=e.target.dataset;
+  if(e.target.id==='find')return $('hits').innerHTML=hits(e.target.value);
+  if(q){cur.lines[q].q=e.target.value;return live()}
+  if(!k)return;
+  if(tab==='i'&&k==='unit'&&cur.use===U[cur.unit].per)cur.use=U[e.target.value].per;
+  cur[k]=e.target.value;tab==='i'&&(k==='unit'||k==='use'||k==='pack')?show():live();
 };
+$('app').onchange=e=>{if('waste' in e.target.dataset){book.waste=Math.min(100,Math.max(0,num(e.target.value)||0));store();show()}};
+const begin=x=>{cur=structuredClone(x);snap=JSON.stringify(cur);fix=picking=false};
 $('app').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset,L=t();
-  if(d.open){at=+d.open;cur={...data[at]};fix=false}
+  if(d.tab)tab=d.tab;
+  else if(d.open){at=+d.open;begin(all(tab)[at])}
   else if(d.prep){cur.prep=d.prep==='1';return show()}
   else if(d.fix){fix=d.fix==='1';return live()}
-  else if(d.do==='add'){at=null;cur={name:'',packs:'',pack:'pkt',inner:'',size:'',unit:'kg',paid:'',prep:true,before:'',after:'',use:'kg',date:'',log:[]}}
-  else if(d.do==='back')cur=null;
+  else if(d.do==='pick'){picking=true;show();return $('find').focus()}
+  else if(d.pick){cur.lines.push({n:d.pick,q:'',u:part(d.pick,[]).u});picking=false;show();return document.querySelector(`[data-q="${cur.lines.length-1}"]`).focus()}
+  else if(d.rm){cur.lines.splice(+d.rm,1);return show()}
+  else if(d.do==='add'){at=null;begin(tab==='i'?{name:'',packs:'',pack:'pkt',inner:'',size:'',unit:'kg',paid:'',prep:true,before:'',after:'',use:'kg',date:'',log:[]}:tab==='p'?{name:'',lines:[],out:'',unit:'g'}:{name:'',lines:[],price:'',box:''})}
+  else if(d.do==='back'){if(JSON.stringify(cur)!==snap&&!confirm(L.leave))return;cur=null}
   else if(d.do==='save'){
-    cur.name=cur.name.trim();if(cur.pack!=='ctn')cur.inner='';
+    cur.name=cur.name.trim();
     if(!cur.name)return alert(L.e.name);
-    if(data.some((x,n)=>n!==at&&x.name===cur.name))return alert(L.e.dup);
-    reprice(data[at],cur,fix);at===null?data.push(cur):data[at]=cur;cur=null;store();
+    if(taken(cur.name,tab,at))return alert(L.e.dup);
+    const items=all(tab),old=items[at];
+    if(tab==='i'){if(cur.pack!=='ctn')cur.inner='';reprice(old,cur,fix)}
+    at===null?items.push(cur):items[at]=cur;
+    if(tab!=='d')rename(old?.name,cur.name);
+    cur=null;store();
   }
-  else if(d.do==='del'){if(!confirm(L.delAsk))return;data.splice(at,1);cur=null;store()}
+  else if(d.do==='del'){
+    const u=tab==='d'?[]:usedBy(all(tab)[at].name);
+    if(u.length)return alert(L.inUse+u.join('、'));
+    if(!confirm(L.delAsk))return;all(tab).splice(at,1);cur=null;store();
+  }
   else if(d.do==='excel')return exportExcel();
   else if(d.do==='import')return $('file').click();
   else if(d.do==='cancel')imp=null;
-  else if(d.do==='go'){
-    for(const c of imp.change)data[c.at]=reprice(data[c.at],{...data[c.at],...c.row},false,c.date>data[c.at].date?c.date:'');
-    for(const a of imp.add)data.push(reprice(null,{...a.row,date:a.date,log:a.log}));
-    imp=null;store();
-  }
+  else if(d.do==='go'){for(const x of [...imp.change,...imp.add])x.go();if(imp.waste!==undefined)book.waste=imp.waste;imp=null;store()}
   show();scrollTo(0,0);
 };
 $('lang').onclick=()=>{lang=lang==='zh'?'en':'zh';show()};
@@ -186,28 +283,53 @@ $('file').onchange=async e=>{
 };
 
 // ---- 导入 Excel：先列出会变什么，确认了才写进去 ----
-function compare({rows,hist}){
-  const out={add:[],change:[],bad:[],same:0},seen=new Set();
+function compare({rows,hist,preps,dishes,lines,waste}){
+  const L=t(),out={add:[],change:[],bad:[],same:0},seen=new Set(),count={};
+  for(const x of [...rows.map(x=>x.row.name),...preps.map(x=>x.pname),...dishes.map(x=>x.dname)])count[x]=(count[x]||0)+1;
+  const eq=(a,b)=>typeof a==='boolean'||typeof b==='boolean'?a===b:String(a)===String(b)||num(a)===num(b);
+  const show=(k,x)=>x===''||x==null?L.blank:k==='prep'?(x?L.yes:L.no):k==='unit'||k==='use'?un(x):k==='pack'?L.packing[x]:x;
+  const clash=(name,k)=>count[name]>1||['i','p','d'].some(z=>z!==k&&all(z).some(x=>x.name===name));
   for(const {row,date,bad} of rows){
-    if(!bad&&seen.has(row.name)){out.bad.push([row.name,t().badDup]);continue}
     seen.add(row.name);
-    if(bad){out.bad.push([row.name||'—',bad]);continue}
-    const n=data.findIndex(x=>x.name===row.name);
-    if(!row.pack)row.pack=n>=0&&data[n].pack!=='ctn'?data[n].pack:'pkt'; // 旧版 Excel 没有这一栏
-    if(n<0){out.add.push({row,date,log:hist.filter(h=>h.name===row.name).map(({name,...h})=>h)});continue}
-    const eq=(a,b)=>typeof a==='boolean'||typeof b==='boolean'?a===b:String(a)===String(b)||num(a)===num(b),keys=EDIT.filter(k=>!eq(data[n][k],row[k]));
-    keys.length?out.change.push({at:n,row,date,keys,old:date&&date<data[n].date}):out.same++;
+    if(bad||clash(row.name,'i')){out.bad.push([row.name||'—',bad||L.badDup]);continue}
+    const n=data.findIndex(x=>x.name===row.name),old=data[n];
+    if(!row.pack)row.pack=old&&old.pack!=='ctn'?old.pack:'pkt'; // 旧版 Excel 没有这一栏
+    if(!old){const log=hist.filter(h=>h.name===row.name).map(({name,...h})=>h);out.add.push({name:row.name,go:()=>data.push(reprice(null,{...row,date,log}))});continue}
+    const diff=EDIT.filter(k=>!eq(old[k],row[k])).map(k=>[L.cols[COLS.indexOf(k)],show(k,old[k]),show(k,row[k])]);
+    diff.length?out.change.push({name:row.name,diff,old:date&&date<old.date,go:()=>data[n]=reprice(old,{...old,...row},false,date>old.date?date:'')}):out.same++;
   }
-  out.miss=data.filter(x=>!seen.has(x.name)).length;return out;
+  // 半成品、菜品
+  const known=new Set([...data.map(x=>x.name),...book.preps.map(x=>x.name),...rows.map(x=>x.row.name),...preps.map(x=>x.pname)]);
+  const mine={};for(const l of lines)(mine[l.owner]??=[]).push({n:String(l.item),q:l.q,u:unitOf(l.unit)});
+  const inFile=new Set(preps.map(x=>x.pname)),linesOf=n=>inFile.has(n)?mine[n]||[]:prepLines(n);
+  const recipes=(list,k,cols,labels)=>{for(const o of list){
+    const name=String(o[cols[0]]??''),ls=mine[name]||[],x=k==='p'?{name,lines:ls,out:o.out??'',unit:unitOf(o.unit)}:{name,lines:ls,price:o.price??'',box:o.box??''};
+    seen.add(name);
+    const lost=ls.find(l=>!known.has(l.n)),wrong=ls.find(l=>!FAM[l.u]||l.q!==''&&!(num(l.q)>=0)),off=(k==='p'?['out']:['price','box']).find(f=>x[f]!==''&&!(num(x[f])>=0));
+    const bad=!name?L.e.name:clash(name,k)?L.badDup:lost?`${lost.n}：${L.le.gone}`:wrong?`${wrong.n}：${L.lcols[2]} / ${L.lcols[3]}`:new Set(ls.map(l=>l.n)).size<ls.length?L.dupItem:off?labels[cols.indexOf(off)]:k==='p'&&!FAM[x.unit]?L.unit:k==='p'&&ls.some(l=>reach(l.n,name,linesOf))?L.loop:'';
+    if(bad){out.bad.push([name||'—',bad]);continue}
+    const items=all(k),n=items.findIndex(y=>y.name===name),old=items[n];
+    if(!old){out.add.push({name,go:()=>items.push(x)});continue}
+    const diff=cols.slice(1).filter(f=>!eq(old[f],x[f])).map(f=>[labels[cols.indexOf(f)],show(f,old[f]),show(f,x[f])]);
+    const amount=l=>l?`${l.q===''?L.blank:l.q} ${un(l.u)}`:'—';
+    for(const i of new Set([...old.lines,...ls].map(l=>l.n))){const p=old.lines.find(l=>l.n===i),q=ls.find(l=>l.n===i);if(!p||!q||!eq(p.q,q.q)||p.u!==q.u)diff.push([i,amount(p),amount(q)])}
+    diff.length?out.change.push({name,diff,go:()=>items[n]=x}):out.same++;
+  }};
+  recipes(preps,'p',PC,L.pcols);recipes(dishes,'d',DC,L.dcols);
+  for(const o in mine)if(!seen.has(o))out.bad.push([o||'—',L.le.gone]);
+  if(num(waste)>=0&&num(waste)<=100&&num(waste)!==num(book.waste))out.waste=num(waste);
+  out.miss=[...data,...book.preps,...book.dishes].filter(x=>!seen.has(x.name)).length;return out;
 }
+const unitOf=x=>{const s=String(x??'').toLowerCase();return s==='个'?'pc':['g','ml','pc'].includes(s)?s:''};
 function preview(){
-  const L=t(),v=(k,x)=>x===''||x==null?L.blank:k==='prep'?(x?L.yes:L.no):k==='unit'||k==='use'?un(x):k==='pack'?L.packing[x]:x,box=(h,a)=>a.length?`<fieldset><legend>${h} · ${a.length}</legend><div>${a.join('')}</div></fieldset>`:'';
-  const any=imp.add.length+imp.change.length;
+  const L=t(),box=(h,a)=>a.length?`<fieldset><legend>${h} · ${a.length}</legend><div>${a.join('')}</div></fieldset>`:'';
+  const any=imp.add.length+imp.change.length||imp.waste!==undefined;
   return `<h2>${L.impTitle}</h2><p class="sub">${L.impSame(imp.same)}${imp.miss?' · '+L.impMiss(imp.miss):''}</p>${any?'':`<p class="note">${L.impNone}</p>`}<div style="height:14px"></div>
   ${imp.change.some(c=>c.old)?`<p class="note" style="margin-bottom:14px">${L.impOld}</p>`:''}
+  ${imp.waste===undefined?'':`<p class="note" style="margin-bottom:14px">${L.waste} ${book.waste}% → ${imp.waste}%</p>`}
   ${box(L.impBad,imp.bad.map(([n,w])=>`<p><b>${esc(n)}</b> <span class="badtxt">${esc(w)}</span></p>`))}
-  ${box(L.impChange,imp.change.map(c=>`<p style="margin-bottom:8px"><b>${esc(c.row.name)}</b>${c.keys.map(k=>`<br><span class="sub">${L.cols[COLS.indexOf(k)]}</span> ${esc(v(k,data[c.at][k]))} → <b>${esc(v(k,c.row[k]))}</b>`).join('')}</p>`))}
-  ${box(L.impNew,imp.add.map(a=>`<p>${esc(a.row.name)}</p>`))}
+  ${box(L.impChange,imp.change.map(c=>`<p style="margin-bottom:8px"><b>${esc(c.name)}</b>${c.diff.map(([k,a,b])=>`<br><span class="sub">${esc(k)}</span> ${esc(a)} → <b>${esc(b)}</b>`).join('')}</p>`))}
+  ${box(L.impNew,imp.add.map(a=>`<p>${esc(a.name)}</p>`))}
   <div class="end"><button data-do="cancel">${L.impCancel}</button>${any?`<button class="go" data-do="go">${L.impGo}</button>`:''}</div>`;
 }
 async function unzip(buf){
@@ -224,8 +346,9 @@ async function unzip(buf){
 async function readBook(buf){
   const z=await unzip(buf),xml=s=>new DOMParser().parseFromString(s,'application/xml'),tags=(n,g)=>[...n.getElementsByTagNameNS('*',g)],text=n=>tags(n,'t').filter(x=>x.parentNode.localName!=='rPh').map(x=>x.textContent).join('');
   const shared=z['xl/sharedStrings.xml']?tags(xml(z['xl/sharedStrings.xml']),'si').map(text):[],label={'买了几包':'packs',Packs:'packs'};
-  for(const L of Object.values(T)){L.cols.forEach((c,n)=>label[c]=COLS[n]);L.hist.forEach((c,n)=>label[c]=HIST[n])}
-  let rows=null,hist=[];
+  for(const L of Object.values(T))for(const [a,b] of [[L.pcols,PC],[L.dcols,DC],[L.lcols,LC],[L.scols,SC],[L.cols,COLS],[L.hist,HIST]])b.forEach((k,n)=>label[a[n]]=k);
+  Object.assign(label,{'处理后能用':'after','Before prep':'before'});
+  let rows=null,hist=[];const book={preps:[],dishes:[],lines:[]};
   for(const [name,src] of Object.entries(z)){
     if(!/^xl\/worksheets\/[^/]+\.xml$/.test(name))continue;
     let head=null;const got=[];
@@ -236,15 +359,19 @@ async function readBook(buf){
         const ty=x.getAttribute('t'),val=tags(x,'v')[0]?.textContent??'';
         cells[c]=ty==='s'?shared[val]:ty==='inlineStr'?text(x):ty==='str'||ty==='e'?val:val===''?'':Number(val);
       }
-      if(!head){const h=cells.map(x=>label[String(x??'').trim()]);if(h.includes('name')&&h.includes('paid'))head=h;continue}
+      if(!head){const h=cells.map(x=>label[String(x??'').trim()]);if(h.filter(Boolean).length>1)head=h;continue}
       const o={};head.forEach((k,n)=>{if(k){const x=cells[n]??'';o[k]=typeof x==='string'?x.trim():x}});
-      if(Object.entries(o).some(([k,x])=>['name','packs','inner','size','paid','before','after'].includes(k)&&x!==''))got.push(o);
+      if(Object.entries(o).some(([k,x])=>['name','packs','inner','size','paid','before','after','pname','out','dname','price','box','owner','item','q','waste'].includes(k)&&x!==''))got.push(o);
     }
     if(head&&EDIT.every(k=>head.includes(k)||k==='pack'||k==='inner'))rows=got.map(clean);
+    else if(head?.includes('pname'))book.preps=got;
+    else if(head?.includes('dname'))book.dishes=got;
+    else if(head?.includes('owner'))book.lines=got;
+    else if(head?.includes('waste'))book.waste=got[0]?.waste;
     else if(head?.includes('date'))hist=got.map(clean).filter(x=>!x.bad&&x.date).map(({row,date})=>({name:row.name,...purchase({...row,pack:row.pack||'pkt',date})}));
   }
   if(!rows)throw Error('no ingredient sheet');
-  return{rows,hist};
+  return{rows,hist,...book};
 }
 function clean(o){
   const L=lang==='zh'?T.zh:T.en,row={name:String(o.name??''),packs:o.packs,pack:'',inner:'',size:o.size,unit:'',paid:o.paid,prep:true,before:o.before??'',after:o.after??'',use:''};let bad='';
@@ -289,18 +416,29 @@ function workbook(){
   const rows=data.map((i,x)=>{const r=calc(i),f=formulas(x+2,L);
     return `<row>${s(i.name)}${n(i.packs)}${s(L.packing[i.pack])}${n(i.inner)}${n(i.size)}${s(un(i.unit))}${n(i.paid)}${s(i.prep?L.yes:L.no)}${n(i.before)}${n(i.after)}${s(un(i.use))}${fx(f.loss,r.loss)}${fx(f.buy,r.buy)}${fx(f.real,r.real)}${fx(f.status,r.err?L.e[r.err==='zero'?'weigh':r.err]:L.ok)}${s(i.date)}</row>`}).join('');
   const old=data.flatMap(i=>i.log.map(o=>`<row>${s(i.name)}${s(o.date)}${n(o.packs)}${s(L.packing[o.pack||'pkt'])}${n(o.inner)}${n(o.size)}${s(un(o.unit))}${n(o.paid)}${n(buyPrice(o))}${s(un(U[o.unit].per))}</row>`)).join('');
-  const pick=(c,a)=>`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${c}2:${c}1000"><formula1>&quot;${a}&quot;</formula1></dataValidation>`,sheet=(a,b)=>`${X}<worksheet xmlns="${M}"><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="16" width="17" customWidth="1"/></cols><sheetData>${a}</sheetData>${b}</worksheet>`;
+  const pick=(c,a)=>`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${c}2:${c}1000"><formula1>&quot;${a}&quot;</formula1></dataValidation>`,sheet=(a,b='')=>`${X}<worksheet xmlns="${M}"><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="16" width="17" customWidth="1"/></cols><sheetData>${a}</sheetData>${b}</worksheet>`;
+  const row=a=>`<row>${a.map(x=>typeof x==='number'?`<c s="2"><v>${x}</v></c>`:x??'<c/>').join('')}</row>`,units=c=>`<dataValidations count="1">${pick(c,`g,ml,${L.pc}`)}</dataValidations>`;
+  const preps=book.preps.map(p=>row([s(p.name),n(p.out),s(un(p.unit)),result('p',p,[p.name]).per,s(un(FAM[p.unit]))])).join('');
+  const dishes=book.dishes.map(d=>{const z=result('d',d);return row([s(d.name),n(d.price),n(d.box),z.food,z.ask,z.pct])}).join('');
+  const lines=[...book.preps,...book.dishes].flatMap(x=>x.lines.map(l=>row([s(x.name),s(l.n),n(l.q),s(un(l.u))]))).join('');
+  const sheets=[
+   [L.sheet,sheet(head(L.cols)+rows,`<dataValidations count="4">${pick('C',Object.values(L.packing).join())}${pick('F',`kg,g,L,ml,${L.pc}`)}${pick('H',`${L.yes},${L.no}`)}${pick('K',`kg,L,${L.pc}`)}</dataValidations>`)],
+   [L.sheet2,sheet(head(L.hist)+old)],
+   [L.sheets[0],sheet(head(L.pcols)+preps,units('C'))],
+   [L.sheets[1],sheet(head(L.dcols)+dishes)],
+   [L.sheets[2],sheet(head(L.lcols)+lines,units('D'))],
+   [L.sheets[3],sheet(head(L.scols)+row([n(book.waste),GOAL]))]];
+  const each=f=>sheets.map((x,i)=>f(i+1,x)).join('');
   return zip([
-   ['[Content_Types].xml',`${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CT}worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${CT}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/></Types>`],
+   ['[Content_Types].xml',`${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/>${each(i=>`<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="${CT}worksheet+xml"/>`)}<Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/></Types>`],
    ['_rels/.rels',`${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-   ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="${L.sheet}" sheetId="1" r:id="rId1"/><sheet name="${L.sheet2}" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
-   ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+   ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${each((i,x)=>`<sheet name="${x[0]}" sheetId="${i}" r:id="rId${i}"/>`)}</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+   ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${P}relationships">${each(i=>`<Relationship Id="rId${i}" Type="${R}/worksheet" Target="worksheets/sheet${i}.xml"/>`)}<Relationship Id="rId99" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
    ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="12"/><name val="Arial"/></font><font><b/><sz val="12"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf fontId="0"/><xf fontId="1" applyFont="1"/><xf fontId="0" numFmtId="2" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-   ['xl/worksheets/sheet1.xml',sheet(head(L.cols)+rows,`<dataValidations count="4">${pick('C',Object.values(L.packing).join())}${pick('F',`kg,g,L,ml,${L.pc}`)}${pick('H',`${L.yes},${L.no}`)}${pick('K',`kg,L,${L.pc}`)}</dataValidations>`)],
-   ['xl/worksheets/sheet2.xml',sheet(head(L.hist)+old,'')]]);
+   ...sheets.map((x,i)=>[`xl/worksheets/sheet${i+1}.xml`,x[1]])]);
 }
 async function exportExcel(){
-  const file=new File([workbook()],`Parsley-原料成本-${today()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const file=new File([workbook()],`Parsley-成本-${today()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   // 手机、iPad 打开分享选单（可存档）；电脑直接下载
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){
     try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}

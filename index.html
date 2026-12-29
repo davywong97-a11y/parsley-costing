@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parsley">
+<title>Parsley 成本工具</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1d2a22;--sub:#647067;--line:#dbe1dc;--bg:#f4f6f4;--go:#23613f;--bad:#b3261e;--badbg:#fdeeec;--warn:#805300;--warnbg:#fff5dc}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang SC",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{min-height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fc3a5;outline-offset:1px}
+.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.wrap{max-width:900px;margin:auto;padding:14px 16px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 4px}
+p{margin:0}.sub{color:var(--sub);font-size:14px}
+.demo{background:var(--warnbg);color:var(--warn);font-size:14px;text-align:center;padding:6px 16px}
+.list{display:grid;gap:12px;margin:14px 0 90px}
+@media(min-width:700px){.list{grid-template-columns:1fr 1fr}}
+.item{display:block;width:100%;height:auto;text-align:left;padding:14px 16px}
+.item.todo{border-color:var(--bad)}
+.item b{display:block;font-size:17px;overflow-wrap:anywhere}
+.cost{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.badtxt{color:var(--bad);font-weight:600}
+.foot{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.foot .bar button{flex:1;padding:0 8px}
+fieldset{border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 14px;padding:16px;min-width:0}
+legend{float:left;width:100%;font-weight:700;font-size:17px;padding:0;margin-bottom:10px}
+legend+*{clear:both}
+label{display:block;font-size:14px;color:var(--sub);min-width:0}
+input:not([hidden]),select{display:block;width:100%;height:48px;margin-top:4px;border:1px solid #b9c3bc;border-radius:10px;background:#fff;padding:0 12px;font-size:17px;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two+.two,.two+label{margin-top:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.seg button{height:auto;padding:10px}.seg [aria-pressed=true]{border:2px solid var(--go);background:#ebf5ef;font-weight:600}
+.res{border-radius:12px;padding:16px;margin-bottom:14px;background:#e6f2eb}
+.res.todo{background:var(--badbg)}.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:14px}
+.end{display:grid;grid-template-columns:auto 1fr;gap:10px;padding-bottom:30px}.del{color:var(--bad)}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><h1 id="title"></h1><button id="lang"></button></div></header>
+<div class="demo" id="demo"></div>
+<main class="wrap" id="app"></main>
+<input id="file" type="file" accept=".xlsx" hidden>
+<script>
+const T={
+ zh:{title:'Parsley 成本工具',lang:'English',local:'资料只存在这台机器，请常常导出 Excel 备份',step:'第 1 步：原料',intro:'每样原料填：叫什么、多少钱买、处理后剩多少。',empty:'还没有原料。按「加原料」开始，或导入之前的 Excel。',done:(a,b)=>`${b} 样里完成了 ${a} 样`,add:'＋ 加原料',excel:'导出 Excel',imp:'导入 Excel',back:'← 返回',
+  q1:'① 叫什么？',name:'原料名字',q2:'② 怎么买？',packs:'买了几包 / 几箱',size:'每包有多少',unit:'单位',paid:'一共付了多少（RM）',
+  q3:'③ 做菜时用什么算？',uses:{kg:'重量（g / kg）',L:'容量（ml / L）',pc:'个数'},q4:'④ 处理后剩多少能用？',whole:'全部能用',wholeSub:'例如牛油、鲜奶',trim:'要处理',trimSub:'去皮、修边、挑坏的',how:'拿一份来称，不用整批称。',convert:'买的单位和用的单位不同，所以要称一次：拿多少来处理，处理后一共剩多少。',before:'处理前',after:'处理后能用',
+  real:'真实成本',buy:'买价',loss:'损耗',save:'保存',del:'删除',delAsk:'确定删除这样原料？旧价记录也会一起删掉。',pc:'个',yes:'是',no:'否',
+  changed:'价钱变了，是哪一种？',isNew:'新价钱',isNewSub:'留下旧价',isFix:'之前填错',isFixSub:'直接改正，不留旧价',log:'旧价记录',was:'上次',
+  e:{name:'还没填名字',buy:'还没填买多少、付多少',weigh:'还没称处理后剩多少',more:'处理后不会比处理前多，请检查',zero:'处理后能用的不能是 0',dup:'已经有同名的原料了，请换一个名字。'},
+  wLoss:'损耗超过 60%，请再看一次有没有填错。',wCost:'这个成本特别高，请检查单位和数量。',wFree:'价钱是 RM0，只有水、熬汤用的鱼骨这类才这样填。',saveFail:'这台机器存不了资料，请先导出 Excel。',
+  cols:['原料','买了几包','每包多少','单位','一共付 (RM)','要处理','处理前','处理后能用','做菜单位','损耗 %','买价 (RM)','真实成本 (RM)','状态','价钱日期'],hist:['原料','价钱日期','买了几包','每包多少','单位','一共付 (RM)','买价 (RM)','买价单位'],ok:'完成',sheet:'原料',sheet2:'旧价记录',
+  impTitle:'导入前请先看一遍',impNone:'没有需要更新的内容。',impNew:'新增',impChange:'会改',impBad:'看不懂，不会导入',impSame:n=>`${n} 样没有变`,impMiss:n=>`${n} 样不在这份 Excel 里，会照旧保留`,impOld:'注意：Excel 里的价钱日期比工具里的旧，可能拿错旧文件。',impGo:'确认导入',impCancel:'取消',impWrong:'这不是从本工具导出的 Excel，或文件打不开。',blank:'空白',badDup:'Excel 里有同名的'},
+ en:{title:'Parsley Costing',lang:'中文',local:'Data stays on this device only. Export to Excel often as a backup.',step:'Step 1: Ingredients',intro:'For each: its name, what you paid, and how much is usable after prep.',empty:'No ingredients yet. Tap "Add ingredient", or import an earlier Excel file.',done:(a,b)=>`${a} of ${b} done`,add:'+ Add ingredient',excel:'Export Excel',imp:'Import Excel',back:'← Back',
+  q1:'① What is it?',name:'Ingredient name',q2:'② How do you buy it?',packs:'Packs / cartons bought',size:'Amount per pack',unit:'Unit',paid:'Total paid (RM)',
+  q3:'③ How do recipes measure it?',uses:{kg:'Weight (g / kg)',L:'Volume (ml / L)',pc:'Pieces'},q4:'④ How much is usable after prep?',whole:'All of it',wholeSub:'e.g. butter, milk',trim:'Needs prep',trimSub:'Peel, trim, sort',how:'Weigh one portion. No need to weigh the whole delivery.',convert:'You buy and use this in different units, so measure once: how much you took, and the total usable after prep.',before:'Before prep',after:'Usable after prep',
+  real:'True cost',buy:'Purchase price',loss:'Loss',save:'Save',del:'Delete',delAsk:'Delete this ingredient and its price history?',pc:'pc',yes:'Yes',no:'No',
+  changed:'The price changed. Which is it?',isNew:'New price',isNewSub:'Keep the old one on record',isFix:'Fixing a typo',isFixSub:'Correct it, no record',log:'Price history',was:'was',
+  e:{name:'Name is missing',buy:'Fill in the amount bought and price paid',weigh:'Not weighed after prep yet',more:'Usable amount cannot be more than before prep',zero:'Usable amount cannot be 0',dup:'An ingredient with this name already exists.'},
+  wLoss:'Loss is over 60%. Please double-check.',wCost:'This cost is very high. Check the unit and amounts.',wFree:'Price is RM0. Only for water, or trimmings such as fish bones for stock.',saveFail:'This device cannot save. Please export to Excel first.',
+  cols:['Ingredient','Packs','Amount per pack','Unit','Total paid (RM)','Needs prep','Before prep','Usable after prep','Recipe unit','Loss %','Purchase price (RM)','True cost (RM)','Status','Price date'],hist:['Ingredient','Price date','Packs','Amount per pack','Unit','Total paid (RM)','Purchase price (RM)','Price per'],ok:'Done',sheet:'Ingredients',sheet2:'Price history',
+  impTitle:'Check before importing',impNone:'Nothing to update.',impNew:'New',impChange:'Will change',impBad:'Cannot read, will be skipped',impSame:n=>`${n} unchanged`,impMiss:n=>`${n} not in this file, will be kept as is`,impOld:'Note: the price date in this file is older than in the tool. It may be an old file.',impGo:'Import',impCancel:'Cancel',impWrong:'This file was not exported from this tool, or cannot be opened.',blank:'blank',badDup:'Duplicate name in the file'}};
+const KEY='parsley-costing',COLS=['name','packs','size','unit','paid','prep','before','after','use','loss','buy','real','status','date'],HIST=['name','date','packs','size','unit','paid','buy','per'],EDIT=COLS.slice(0,9);
+// k：换算成 kg / L / 个 要乘多少；per：成本用的单位；w：称重时填的单位
+const U={kg:{k:1,per:'kg',w:'g'},g:{k:.001,per:'kg',w:'g'},L:{k:1,per:'L',w:'ml'},ml:{k:.001,per:'L',w:'ml'},pc:{k:1,per:'pc',w:'pc'}};
+let data;try{data=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!Array.isArray(data))data=[];
+let lang='zh',at=null,cur=null,imp=null,fix=false;
+const $=id=>document.getElementById(id),t=()=>T[lang];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const rm=n=>'RM'+n.toFixed(2),un=u=>u==='pc'?t().pc:u;
+const num=v=>v===''||v==null?NaN:Number(v);
+const today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
+
+function buyPrice(i){const q=num(i.packs)*num(i.size)*U[i.unit].k,p=num(i.paid);return q>0&&p>=0?p/q:undefined}
+function calc(i){
+  const from=U[i.unit].per,same=i.use===from,w=p=>p==='pc'?1:.001,r={per:i.use,from,same,buy:buyPrice(i)};
+  if(!i.name.trim())r.err='name';
+  else if(r.buy===undefined)r.err='buy';
+  if(r.buy===undefined)return r;
+  if(same&&!i.prep){r.real=r.buy;r.loss=0}
+  else{
+    const b=num(i.before),a=num(i.after);
+    if(!(b>0)||!(a>=0)){r.err??='weigh';return r}
+    if(a===0){r.err??='zero';return r}
+    if(same&&a>b){r.err??='more';return r}
+    r.real=r.buy*b*w(from)/(a*w(i.use));
+    if(same)r.loss=(1-a/b)*100;
+  }
+  r.warn=r.loss>60?'wLoss':r.real>(i.use==='pc'?100:1000)?'wCost':r.real===0?'wFree':null;
+  return r;
+}
+const priceChanged=(o,n)=>{const a=buyPrice(o),b=buyPrice(n);return a!==undefined&&(b===undefined||Math.abs(a-b)>1e-9||U[o.unit].per!==U[n.unit].per)};
+// 旧价只加不改；填错的才直接改正
+function reprice(old,item,typo,date){
+  if(old&&priceChanged(old,item)&&!typo){item.log=[...old.log,{date:old.date,packs:old.packs,size:old.size,unit:old.unit,paid:old.paid}];item.date=date||today()}
+  else if(!item.date&&buyPrice(item)!==undefined)item.date=date||today();
+  return item;
+}
+function trend(i){
+  const o=i.log.at(-1),n=buyPrice(i);if(!o||n===undefined||U[o.unit].per!==U[i.unit].per)return'';
+  const b=buyPrice(o),p=(n/b-1)*100;if(!b||Math.abs(p)<.05)return'';
+  return `<br><span class="${p>0?'badtxt':'sub'}">${p>0?'▲ +':'▼ '}${p.toFixed(1)}%</span> <span class="sub">${t().was} ${rm(b)}（${esc(o.date)}）</span>`;
+}
+const sums=r=>`${t().buy} ${rm(r.buy)} / ${un(r.from)}${r.loss===undefined?'':` · ${t().loss} ${r.loss.toFixed(1)}%`}`;
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch{alert(t().saveFail)}navigator.storage?.persist?.()}
+function show(){
+  document.documentElement.lang=lang;document.title=$('title').textContent=t().title;
+  $('lang').textContent=t().lang;$('demo').textContent=t().local;
+  $('app').innerHTML=imp?preview():cur?form():list();if(cur)live();
+}
+function list(){
+  const rs=data.map(calc),L=t();
+  return `<h2>${L.step}</h2><p class="sub">${L.intro}</p>${data.length?`<p class="sub">${L.done(rs.filter(r=>!r.err).length,data.length)}</p>`:`<p style="margin-top:24px">${L.empty}</p>`}
+  <div class="list">${data.map((i,n)=>{const r=rs[n];return `<button class="item ${r.err?'todo':''}" data-open="${n}"><b>${esc(i.name||'—')}</b>${
+    r.err?`<span class="badtxt">${L.e[r.err]}</span>`:`<span class="cost">${rm(r.real)}</span> / ${un(r.per)}<br><span class="sub">${sums(r)}</span>${trend(i)}`}</button>`}).join('')}</div>
+  <div class="foot"><div class="wrap bar"><button data-do="import">${L.imp}</button>${data.length?`<button data-do="excel">${L.excel}</button>`:''}<button class="go" data-do="add">${L.add}</button></div></div>`;
+}
+function form(){
+  const L=t(),i=cur,from=U[i.unit].per,same=i.use===from,f=(k,label)=>`<label>${label}<input data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(i[k])}"></label>`;
+  const pick=(k,opts)=>`<select data-k="${k}">${opts.map(([v,s])=>`<option value="${v}" ${v===i[k]?'selected':''}>${s}</option>`).join('')}</select>`;
+  return `<p style="margin-bottom:12px"><button data-do="back">${L.back}</button></p>
+  <fieldset><legend>${L.q1}</legend><label>${L.name}<input data-k="name" maxlength="80" autocomplete="off" value="${esc(i.name)}"></label></fieldset>
+  <fieldset><legend>${L.q2}</legend><div class="two">${f('packs',L.packs)}${f('paid',L.paid)}</div>
+   <div class="two">${f('size',L.size)}<label>${L.unit}${pick('unit',Object.keys(U).map(u=>[u,un(u)]))}</label></div><div id="chg"></div></fieldset>
+  <fieldset><legend>${L.q3}</legend><label>${pick('use',Object.entries(L.uses))}</label></fieldset>
+  <fieldset><legend>${L.q4}</legend>${same?`<div class="seg"><button data-prep="0" aria-pressed="${!i.prep}">${L.whole}<br><span class="sub">${L.wholeSub}</span></button><button data-prep="1" aria-pressed="${i.prep}">${L.trim}<br><span class="sub">${L.trimSub}</span></button></div>`:''}
+   ${i.prep||!same?`<p class="sub" style="margin-bottom:8px">${same?L.how:L.convert}</p><div class="two">${f('before',`${L.before}（${un(U[from].w)}）`)}${f('after',`${L.after}（${un(U[i.use].w)}）`)}</div>`:''}</fieldset>
+  <div id="res" aria-live="polite"></div>
+  ${i.log.length?`<fieldset><legend>${L.log}</legend><div>${i.log.toReversed().map(o=>`<p>${esc(o.date)}　${rm(buyPrice(o))} / ${un(U[o.unit].per)}</p>`).join('')}</div></fieldset>`:''}
+  <div class="end">${at===null?'<span></span>':`<button class="del" data-do="del">${L.del}</button>`}<button class="go" data-do="save">${L.save}</button></div>`;
+}
+// 打字时只更新结果，不重画表单，手机键盘才不会收起来
+function live(){
+  const r=calc(cur),L=t(),e=$('res');e.className='res'+(r.err?' todo':'');
+  e.innerHTML=(r.real===undefined?'':`<p class="sub">${L.real}</p><p><span class="cost">${rm(r.real)}</span> / ${un(r.per)}</p><p class="sub">${sums(r)}</p>`)
+   +(r.err?`<p class="badtxt">${L.e[r.err]}</p>`:'')+(r.warn?`<p class="note">${L[r.warn]}</p>`:'');
+  $('chg').innerHTML=at!==null&&priceChanged(data[at],cur)?`<p class="note" style="margin-bottom:10px">${L.changed}</p><div class="seg"><button data-fix="0" aria-pressed="${!fix}">${L.isNew}<br><span class="sub">${L.isNewSub}</span></button><button data-fix="1" aria-pressed="${fix}">${L.isFix}<br><span class="sub">${L.isFixSub}</span></button></div>`:'';
+}
+$('app').oninput=e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  if(k==='unit'&&cur.use===U[cur.unit].per)cur.use=U[e.target.value].per;
+  cur[k]=e.target.value;k==='unit'||k==='use'?show():live();
+};
+$('app').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,L=t();
+  if(d.open){at=+d.open;cur={...data[at]};fix=false}
+  else if(d.prep){cur.prep=d.prep==='1';return show()}
+  else if(d.fix){fix=d.fix==='1';return live()}
+  else if(d.do==='add'){at=null;cur={name:'',packs:'',size:'',unit:'kg',paid:'',prep:true,before:'',after:'',use:'kg',date:'',log:[]}}
+  else if(d.do==='back')cur=null;
+  else if(d.do==='save'){
+    cur.name=cur.name.trim();
+    if(!cur.name)return alert(L.e.name);
+    if(data.some((x,n)=>n!==at&&x.name===cur.name))return alert(L.e.dup);
+    reprice(data[at],cur,fix);at===null?data.push(cur):data[at]=cur;cur=null;store();
+  }
+  else if(d.do==='del'){if(!confirm(L.delAsk))return;data.splice(at,1);cur=null;store()}
+  else if(d.do==='excel')return exportExcel();
+  else if(d.do==='import')return $('file').click();
+  else if(d.do==='cancel')imp=null;
+  else if(d.do==='go'){
+    for(const c of imp.change)data[c.at]=reprice(data[c.at],{...data[c.at],...c.row},false,c.date>data[c.at].date?c.date:'');
+    for(const a of imp.add)data.push(reprice(null,{...a.row,date:a.date,log:a.log}));
+    imp=null;store();
+  }
+  show();scrollTo(0,0);
+};
+$('lang').onclick=()=>{lang=lang==='zh'?'en':'zh';show()};
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{imp=compare(await readBook(await f.arrayBuffer()))}catch(x){console.error(x);return alert(t().impWrong)}
+  show();scrollTo(0,0);
+};
+
+// ---- 导入 Excel：先列出会变什么，确认了才写进去 ----
+function compare({rows,hist}){
+  const out={add:[],change:[],bad:[],same:0},seen=new Set();
+  for(const {row,date,bad} of rows){
+    if(!bad&&seen.has(row.name)){out.bad.push([row.name,t().badDup]);continue}
+    seen.add(row.name);
+    if(bad){out.bad.push([row.name||'—',bad]);continue}
+    const n=data.findIndex(x=>x.name===row.name);
+    if(n<0){out.add.push({row,date,log:hist.filter(h=>h.name===row.name).map(({name,...h})=>h)});continue}
+    const eq=(a,b)=>typeof a==='boolean'||typeof b==='boolean'?a===b:String(a)===String(b)||num(a)===num(b),keys=EDIT.filter(k=>!eq(data[n][k],row[k]));
+    keys.length?out.change.push({at:n,row,date,keys,old:date&&date<data[n].date}):out.same++;
+  }
+  out.miss=data.filter(x=>!seen.has(x.name)).length;return out;
+}
+function preview(){
+  const L=t(),v=(k,x)=>x===''||x==null?L.blank:k==='prep'?(x?L.yes:L.no):k==='unit'||k==='use'?un(x):x,box=(h,a)=>a.length?`<fieldset><legend>${h} · ${a.length}</legend><div>${a.join('')}</div></fieldset>`:'';
+  const any=imp.add.length+imp.change.length;
+  return `<h2>${L.impTitle}</h2><p class="sub">${L.impSame(imp.same)}${imp.miss?' · '+L.impMiss(imp.miss):''}</p>${any?'':`<p class="note">${L.impNone}</p>`}<div style="height:14px"></div>
+  ${imp.change.some(c=>c.old)?`<p class="note" style="margin-bottom:14px">${L.impOld}</p>`:''}
+  ${box(L.impBad,imp.bad.map(([n,w])=>`<p><b>${esc(n)}</b> <span class="badtxt">${esc(w)}</span></p>`))}
+  ${box(L.impChange,imp.change.map(c=>`<p style="margin-bottom:8px"><b>${esc(c.row.name)}</b>${c.keys.map(k=>`<br><span class="sub">${L.cols[COLS.indexOf(k)]}</span> ${esc(v(k,data[c.at][k]))} → <b>${esc(v(k,c.row[k]))}</b>`).join('')}</p>`))}
+  ${box(L.impNew,imp.add.map(a=>`<p>${esc(a.row.name)}</p>`))}
+  <div class="end"><button data-do="cancel">${L.impCancel}</button>${any?`<button class="go" data-do="go">${L.impGo}</button>`:''}</div>`;
+}
+async function unzip(buf){
+  const v=new DataView(buf),b=new Uint8Array(buf),out={};let e=buf.byteLength-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('not a zip');
+  for(let n=v.getUint16(e+10,true),p=v.getUint32(e+16,true);n--;){
+    const name=new TextDecoder().decode(b.subarray(p+46,p+46+v.getUint16(p+28,true))),len=v.getUint32(p+20,true),h=v.getUint32(p+42,true),s=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true),raw=b.slice(s,s+len);
+    if(name.endsWith('.xml'))out[name]=v.getUint16(p+10,true)?await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():new TextDecoder().decode(raw);
+    p+=46+v.getUint16(p+28,true)+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  return out;
+}
+async function readBook(buf){
+  const z=await unzip(buf),xml=s=>new DOMParser().parseFromString(s,'application/xml'),tags=(n,g)=>[...n.getElementsByTagNameNS('*',g)],text=n=>tags(n,'t').filter(x=>x.parentNode.localName!=='rPh').map(x=>x.textContent).join('');
+  const shared=z['xl/sharedStrings.xml']?tags(xml(z['xl/sharedStrings.xml']),'si').map(text):[],label={};
+  for(const L of Object.values(T)){L.cols.forEach((c,n)=>label[c]=COLS[n]);L.hist.forEach((c,n)=>label[c]=HIST[n])}
+  let rows=null,hist=[];
+  for(const [name,src] of Object.entries(z)){
+    if(!/^xl\/worksheets\/[^/]+\.xml$/.test(name))continue;
+    let head=null;const got=[];
+    for(const r of tags(xml(src),'row')){
+      const cells=[];let c=-1;
+      for(const x of tags(r,'c')){
+        const ref=x.getAttribute('r')?.match(/^[A-Z]+/)?.[0];c=ref?[...ref].reduce((s,l)=>s*26+l.charCodeAt(0)-64,0)-1:c+1;
+        const ty=x.getAttribute('t'),val=tags(x,'v')[0]?.textContent??'';
+        cells[c]=ty==='s'?shared[val]:ty==='inlineStr'?text(x):ty==='str'||ty==='e'?val:val===''?'':Number(val);
+      }
+      if(!head){const h=cells.map(x=>label[String(x??'').trim()]);if(h.includes('name')&&h.includes('paid'))head=h;continue}
+      const o={};head.forEach((k,n)=>{if(k){const x=cells[n]??'';o[k]=typeof x==='string'?x.trim():x}});
+      if(Object.entries(o).some(([k,x])=>['name','packs','size','paid','before','after'].includes(k)&&x!==''))got.push(o);
+    }
+    if(head&&EDIT.every(k=>head.includes(k)))rows=got.map(clean);
+    else if(head?.includes('date'))hist=got.map(clean).filter(x=>!x.bad&&x.date).map(({row:{name,packs,size,unit,paid},date})=>({name,date,packs,size,unit,paid}));
+  }
+  if(!rows)throw Error('no ingredient sheet');
+  return{rows,hist};
+}
+function clean(o){
+  const L=lang==='zh'?T.zh:T.en,row={name:String(o.name??''),packs:o.packs,size:o.size,unit:'',paid:o.paid,prep:true,before:o.before??'',after:o.after??'',use:''};let bad='';
+  const says=k=>bad||=`${L.cols[COLS.indexOf(k)]}：${o[k]===''||o[k]==null?L.blank:o[k]}`,unit=x=>Object.keys(U).find(u=>u.toLowerCase()===String(x).toLowerCase())||(x==='个'?'pc':'');
+  if(!row.name)says('name');
+  for(const k of ['packs','size','paid','before','after'])if(row[k]!==''&&!(num(row[k])>=0))says(k);
+  if(!(row.unit=unit(o.unit)))says('unit');
+  if('use' in o){row.use=U[unit(o.use)]?.per||'';if(!row.use)says('use')}
+  if('prep' in o){const p=String(o.prep).toLowerCase();if(p==='是'||p==='yes')row.prep=true;else if(p==='否'||p==='no')row.prep=false;else says('prep')}
+  // Excel 会把手打的日期变成数字
+  const d=typeof o.date==='number'?new Date(Math.round((o.date-25569)*864e5)).toISOString().slice(0,10):String(o.date??'');
+  return{row,bad,date:/^\d{4}-\d\d-\d\d$/.test(d)?d:''};
+}
+
+// ---- 导出 Excel：xlsx 就是一包 XML，自己打包，不用连网拿程序库 ----
+function zip(files){
+  const enc=new TextEncoder(),out=[],dir=[];let pos=0;
+  const crc=b=>{let c=-1;for(const x of b){c^=x;for(let k=0;k<8;k++)c=c>>>1^(c&1?0xEDB88320:0)}return(c^-1)>>>0};
+  const le=(...a)=>new Uint8Array(a.flatMap(([v,n])=>Array.from({length:n},(_,i)=>v>>>8*i&255)));
+  for(const [name,text] of files){
+    const n=enc.encode(name),b=enc.encode(text),h=[[20,2],[0,2],[0,2],[0,2],[33,2],[crc(b),4],[b.length,4],[b.length,4],[n.length,2],[0,2]];
+    const head=le([0x04034b50,4],...h);out.push(head,n,b);
+    dir.push(le([0x02014b50,4],[20,2],...h,[0,2],[0,2],[0,2],[0,4],[pos,4]),n);
+    pos+=head.length+n.length+b.length;
+  }
+  const size=dir.reduce((s,x)=>s+x.length,0);
+  return new Blob([...out,...dir,le([0x06054b50,4],[0,4],[files.length,2],[files.length,2],[size,4],[pos,4],[0,2])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function formulas(y,L){
+  const q=s=>`"${s}"`,pc=q(L.pc),from=`IF(OR(D${y}="kg",D${y}="g"),"kg",IF(OR(D${y}="L",D${y}="ml"),"L",D${y}))`,same=`${from}=I${y}`,k=c=>`IF(${c}=${pc},1,0.001)`,weighed=`AND(N(G${y})>0,N(H${y})>0)`,whole=`AND(F${y}=${q(L.no)},${same})`,more=`AND(${same},N(H${y})>N(G${y}))`;
+  return{
+    loss:`IF(${whole},0,IF(AND(${same},${weighed},H${y}<=G${y}),(1-H${y}/G${y})*100,""))`,
+    buy:`IF(AND(N(B${y})>0,N(C${y})>0,ISNUMBER(E${y})),E${y}/(B${y}*C${y}*IF(OR(D${y}="g",D${y}="ml"),0.001,1)),"")`,
+    real:`IF(K${y}="","",IF(${whole},K${y},IF(${weighed},IF(${more},"",K${y}*G${y}*${k(from)}/(H${y}*${k('I'+y)})),"")))`,
+    status:`IF(K${y}="",${q(L.e.buy)},IF(${whole},${q(L.ok)},IF(${weighed},IF(${more},${q(L.e.more)},${q(L.ok)}),${q(L.e.weigh)})))`};
+}
+function workbook(){
+  const L=t(),X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/',CT='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const s=(v,b)=>`<c t="inlineStr"${b?' s="1"':''}><is><t>${esc(String(v).replace(/[\x00-\x1f]/g,' '))}</t></is></c>`,n=v=>Number.isFinite(num(v))?`<c><v>${num(v)}</v></c>`:'<c/>';
+  const fx=(f,v)=>typeof v==='number'?`<c s="2"><f>${esc(f)}</f><v>${v}</v></c>`:`<c t="str"><f>${esc(f)}</f><v>${esc(v??'')}</v></c>`,head=c=>`<row>${c.map(x=>s(x,1)).join('')}</row>`;
+  const rows=data.map((i,x)=>{const r=calc(i),f=formulas(x+2,L);
+    return `<row>${s(i.name)}${n(i.packs)}${n(i.size)}${s(un(i.unit))}${n(i.paid)}${s(i.prep?L.yes:L.no)}${n(i.before)}${n(i.after)}${s(un(i.use))}${fx(f.loss,r.loss)}${fx(f.buy,r.buy)}${fx(f.real,r.real)}${fx(f.status,r.err?L.e[r.err==='zero'?'weigh':r.err]:L.ok)}${s(i.date)}</row>`}).join('');
+  const old=data.flatMap(i=>i.log.map(o=>`<row>${s(i.name)}${s(o.date)}${n(o.packs)}${n(o.size)}${s(un(o.unit))}${n(o.paid)}${n(buyPrice(o))}${s(un(U[o.unit].per))}</row>`)).join('');
+  const pick=(c,a)=>`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${c}2:${c}1000"><formula1>&quot;${a}&quot;</formula1></dataValidation>`,sheet=(a,b)=>`${X}<worksheet xmlns="${M}"><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="14" width="17" customWidth="1"/></cols><sheetData>${a}</sheetData>${b}</worksheet>`;
+  return zip([
+   ['[Content_Types].xml',`${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CT}worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${CT}worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/></Types>`],
+   ['_rels/.rels',`${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+   ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="${L.sheet}" sheetId="1" r:id="rId1"/><sheet name="${L.sheet2}" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+   ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+   ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="12"/><name val="Arial"/></font><font><b/><sz val="12"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf fontId="0"/><xf fontId="1" applyFont="1"/><xf fontId="0" numFmtId="2" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+   ['xl/worksheets/sheet1.xml',sheet(head(L.cols)+rows,`<dataValidations count="3">${pick('D',`kg,g,L,ml,${L.pc}`)}${pick('F',`${L.yes},${L.no}`)}${pick('I',`kg,L,${L.pc}`)}</dataValidations>`)],
+   ['xl/worksheets/sheet2.xml',sheet(head(L.hist)+old,'')]]);
+}
+async function exportExcel(){
+  const file=new File([workbook()],`Parsley-原料成本-${today()}.xlsx`,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  // 手机、iPad 打开分享选单（可存档）；电脑直接下载
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){
+    try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+show();
+</script>
+</body>
+</html>
